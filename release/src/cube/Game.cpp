@@ -1,7 +1,6 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <mmsystem.h>
-#include <algorithm>
 // Game startup, input handling, simulation updates, menus, crafting, audio and persistence; see cube/Game.h.
 #include <cstdlib>
 #include "plasma/TextIds.h"
@@ -20,7 +19,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <chrono>
 #include <sstream>
 
 #include <zlib.h>
@@ -34,8 +32,6 @@
 #include "cube/Sprite.h"
 #include "cube/SpriteManager.h"
 #include "cube/widgets/SpriteWidget.h"
-#include "cube/Sprite.h"
-#include "cube/SpriteManager.h"
 #include "cube/widgets/HelpWidget.h"
 #include "cube/widgets/AdaptionWidget.h"
 #include "cube/Creature.h"
@@ -2403,7 +2399,7 @@ void Game::learnFormulas(int rarity)
 void Game::loadCharacter(int slot, Creature *creature)
 {
     m_shownTravelLevels = {-1, -1, -1, -1}; // a loaded character's levels are not news
-    m_travelSeenSeconds = {-1.0f, -1.0f, -1.0f, -1.0f};
+    m_travelTraining = {-1.0f, -1.0f, -1.0f, -1.0f};
     m_travelTrainedAt = {-1.0e9, -1.0e9, -1.0e9, -1.0e9};
     m_world->enterZoneMeshes();
     creature->m_pyroProgression = m_world->m_pyroProgression;
@@ -9564,29 +9560,28 @@ void Game::updateTravelSkills()
     Creature *player = m_world->getLocalCreature();
     if (!player || !player->m_playerData)
         return;
-    const int levels[] = {player->swimmingLevel(), player->climbingLevel(), player->ridingLevel(),
-                          player->tamingLevel()};
-    const float seconds[] = {player->m_playerData->swimmingSeconds, player->m_playerData->climbingSeconds,
-                             player->m_playerData->ridingSeconds, player->m_playerData->tamingPoints};
+    const auto &data = *player->m_playerData;
+    const float training[] = {data.swimmingSeconds, data.climbingSeconds, data.ridingSeconds, data.tamingPoints};
     const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-    for (int i = 0; i < 4; ++i) {
-        // Time gained since the last look shows that skill's bar; the first look (a loaded character) does not.
-        if (m_travelSeenSeconds[i] >= 0.0f && seconds[i] > m_travelSeenSeconds[i])
-            m_travelTrainedAt[i] = now;
-        m_travelSeenSeconds[i] = seconds[i];
-    }
     static constexpr const wchar_t *Names[] = {L"Swimming", L"Climbing", L"Riding", L"Pet Taming"};
-    for (int i = 0; i < 4; ++i) {
-        // The first look (a loaded character) only remembers the levels.
-        if (m_shownTravelLevels[i] >= 0 && levels[i] > m_shownTravelLevels[i]) {
+    for (size_t i = 0; i < m_travelTraining.size(); ++i) {
+        const float previous = m_travelTraining[i];
+        if (training[i] == previous)
+            continue;
+        // Loading a character establishes the baseline without showing a bar or announcing a level.
+        if (previous >= 0.0f && training[i] > previous)
+            m_travelTrainedAt[i] = now;
+        m_travelTraining[i] = training[i];
+        const int level = Creature::travelSkillLevel(training[i]);
+        if (m_shownTravelLevels[i] >= 0 && level > m_shownTravelLevels[i]) {
             std::wstringstream text;
             text.setf(std::ios::fixed);
             text.precision(2);
-            text << Names[i] << L" level " << levels[i];
+            text << Names[i] << L" level " << level;
             // Pet taming adds no speed; it opens the reins.
             if (i < 3)
-                text << L": +" << levels[i] * Creature::TravelSkillBonus * 100.0f << L"% " << Names[i] << L" speed";
-            if (i != 2 && levels[i] == Item::TravelGearLevel && Item::s_travelGearAnywhere)
+                text << L": +" << level * Creature::TravelSkillBonus * 100.0f << L"% " << Names[i] << L" speed";
+            if (i != 2 && level == Item::TravelGearLevel && Item::s_travelGearAnywhere)
                 text << (i == 0   ? L". You can use a boat now"
                          : i == 1 ? L". You can use a hang glider now"
                                   : L". You can use reins now");
@@ -9594,19 +9589,22 @@ void Game::updateTravelSkills()
             m_interface.m_inGame.m_chatWidget->printMessage(text.str(),
                                                             plasma::Vector<4, float>(0.45f, 0.8f, 1.0f, 1.0f));
         }
-        m_shownTravelLevels[i] = levels[i];
+        m_shownTravelLevels[i] = level;
     }
 }
 
-float Game::travelBarAlpha(int skill) const
+std::array<float, 4> Game::travelBarAlphas() const
 {
     // A bar is gone 30 seconds after its last gain.
     constexpr double Shown = 25.0, Fade = 5.0;
     const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-    const double age = now - m_travelTrainedAt[skill];
-    if (age < 0.0 || age >= Shown + Fade)
-        return 0.0f;
-    return age <= Shown ? 1.0f : float(1.0 - (age - Shown) / Fade);
+    std::array<float, 4> alphas {};
+    for (size_t i = 0; i < alphas.size(); ++i) {
+        const double age = now - m_travelTrainedAt[i];
+        if (age >= 0.0 && age < Shown + Fade)
+            alphas[i] = age <= Shown ? 1.0f : float(1.0 - (age - Shown) / Fade);
+    }
+    return alphas;
 }
 
 }

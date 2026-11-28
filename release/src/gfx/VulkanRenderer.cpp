@@ -280,10 +280,7 @@ void VulkanRenderer::drawSunMap(const plasma::Vector<3, float> &direction, const
     };
     // Whether any part of the instance projects into the map. Plants are collected out to the full effect distance,
     // mostly beyond the map's radius, where their vertices would be transformed only to be clipped.
-    const auto reachesMap = [&](const cube::Sprite *sprite, const SpriteBatch::Instance &instance) {
-        const plasma::Matrix<float> &matrix = instance.matrix;
-        const plasma::Vector<3, float> half(sprite->m_size[0] * 0.5f, sprite->m_size[1] * 0.5f,
-                                            sprite->m_size[2] * 0.5f);
+    const auto reachesMap = [&](const plasma::Vector<3, float> &half, const plasma::Matrix<float> &matrix) {
         const plasma::Vector<3, float> center = matrix * half;
         // Each axis of the box moves a corner from the centre by at most its column's length times the half size;
         // one block more covers the sway and the leaves' flutter.
@@ -304,31 +301,27 @@ void VulkanRenderer::drawSunMap(const plasma::Vector<3, float> &direction, const
     // Each model's instances in the map cast their shadows in one instanced draw. Plants, the models that have a far
     // copy (cube::Sprite::lowDetail), cast with its level 1: a joined voxel is about two shadow texels wide, which the
     // filtered shadow edge hides, for a quarter of the faces.
-    std::vector<const SpriteBatch::Instance *> instances;
-    std::vector<SpriteBatch::Instance> joined;
     const auto drawModels = [&](const auto &groups) {
         for (const auto &group : groups) {
             auto *sprite = group.first;
             cube::Sprite *caster = sprite->m_lowDetail ? sprite->m_lowDetail : sprite;
-            instances.clear();
-            joined.clear();
+            const plasma::Vector<3, float> half(sprite->m_size[0] * 0.5f, sprite->m_size[1] * 0.5f,
+                                                sprite->m_size[2] * 0.5f);
+            m_instanceMatrices.clear();
             for (const auto &instance : group.second) {
-                if (!reachesMap(sprite, instance))
+                if (!reachesMap(half, instance.matrix))
                     continue;
-                if (caster == sprite) {
-                    instances.push_back(&instance);
-                    continue;
+                auto &matrix = m_instanceMatrices.emplace_back(instance.matrix);
+                if (caster != sprite) {
+                    // The copy's voxels are twice the size, from the same corner.
+                    for (int element = 0; element < 12; ++element)
+                        matrix[element] *= 2.0f;
                 }
-                // The copy's voxels are twice the size, from the same corner.
-                joined.push_back(instance);
-                for (int element = 0; element < 12; ++element)
-                    joined.back().matrix[element] *= 2.0f;
             }
-            for (const auto &instance : joined)
-                instances.push_back(&instance);
-            if (!instances.empty() && caster->bind()) {
-                drawSpriteInstances(caster, instances.data(), instances.size());
-                m_renderStats.shadowCasters += (int)instances.size();
+            if (!m_instanceMatrices.empty() && caster->bind()) {
+                const auto count = uint32_t(m_instanceMatrices.size());
+                m_context.drawInstanced(uint32_t(caster->m_triangleCount) * 3, m_instanceMatrices.data(), count);
+                m_renderStats.shadowCasters += (int)count;
             }
         }
     };
@@ -731,15 +724,17 @@ bool VulkanRenderer::backEndStats(float &waitMilliseconds, float &presentMillise
 bool VulkanRenderer::drawSpriteInstances(cube::Sprite *sprite, const SpriteBatch::Instance *const *instances,
                                          size_t count)
 {
-    m_spriteInstances.resize(count);
-    for (size_t i = 0; i < count; ++i) {
-        for (int element = 0; element < 16; ++element)
-            m_spriteInstances[i].world[element] = instances[i]->matrix[element];
-        m_spriteInstances[i].material = instances[i]->color;
-        m_spriteInstances[i].alpha = instances[i]->alpha;
+    const uint32_t indices = uint32_t(sprite->m_triangleCount) * 3;
+    if (!m_context.usesInstanceMaterial()) {
+        m_instanceMatrices.resize(count);
+        for (size_t i = 0; i < count; ++i)
+            m_instanceMatrices[i] = instances[i]->matrix;
+        return m_context.drawInstanced(indices, m_instanceMatrices.data(), uint32_t(count));
     }
-    return m_context.drawInstanced(uint32_t(sprite->m_triangleCount) * 3, m_spriteInstances.data(),
-                                   uint32_t(m_spriteInstances.size()));
+    m_spriteInstances.resize(count);
+    for (size_t i = 0; i < count; ++i)
+        m_spriteInstances[i] = {instances[i]->matrix, instances[i]->color, instances[i]->alpha};
+    return m_context.drawInstanced(indices, m_spriteInstances.data(), uint32_t(count));
 }
 
 void VulkanRenderer::setProjectionMatrix(const plasma::Matrix<float> &matrix)

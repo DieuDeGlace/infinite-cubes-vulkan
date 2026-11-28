@@ -623,9 +623,10 @@ void Interface::load(const std::vector<ResolutionInfo> *displayModes)
         bar->transformation()->m_deformation.value().scale(TravelBarScale, TravelBarScale);
         bar->transformation()->attributesChanged(true);
         bar->setVisible(false);
-        collectBarColors(bar, m_inGame.m_travelBarColors[i]);
-        m_inGame.m_travelBars[i] = bar;
-        m_inGame.m_travelBarFills[i] = bar->findNode(L"xpbar");
+        auto &travelBar = m_inGame.m_travelBars[i];
+        travelBar.node = bar;
+        travelBar.fill = bar->findNode(L"xpbar");
+        collectBarColors(bar, travelBar.colors);
     }
     m_inGame.m_formulaDetailsWidget =
         new FormulaDetailsWidget(m_game, m_blackWidget->instance(m_inGame.m_node), gui->findNode(L"itemshadow"),
@@ -1679,34 +1680,38 @@ void Interface::update(float step)
     // At the middle left, a row per travel skill trained lately: the widget's icon, then the level bar in
     // small with the skill's name, level and progress.
     constexpr float Left = 24.0f;
-    const int skillRows = m_inGame.m_travelSkillBars->visibleRows();
-    const bool showSkills = skillRows > 0 && !m_mapOpen && !m_inGame.m_menuOpen;
+    const int skillRows = m_mapOpen || m_inGame.m_menuOpen ? 0 : m_inGame.m_travelSkillBars->updateRows();
     float rowTop = (m_inGame.m_viewHeight - skillRows * TravelSkillBarWidget::RowHeight) * 0.5f;
-    m_inGame.m_travelSkillBars->getNode()->setPosition(0.0f, rowTop, Left, 0.0f);
-    m_inGame.m_travelSkillBars->getNode()->setVisible(showSkills);
+    m_inGame.m_travelSkillBars->getNode()->setVisible(skillRows > 0);
+    if (skillRows > 0)
+        m_inGame.m_travelSkillBars->getNode()->setPosition(0.0f, rowTop, Left, 0.0f);
     for (int i = 0; i < TravelSkillBarWidget::SkillCount; ++i) {
-        plasma::Node *bar = m_inGame.m_travelBars[i];
-        const TravelSkillBarWidget::Row row = m_inGame.m_travelSkillBars->row(i);
-        if (!showSkills || row.alpha <= 0.0f) {
-            bar->setVisible(false);
+        auto &bar = m_inGame.m_travelBars[i];
+        const auto &row = m_inGame.m_travelSkillBars->row(i);
+        if (skillRows == 0 || row.alpha <= 0.0f) {
+            bar.node->setVisible(false);
             continue;
         }
-        std::wstringstream label;
-        label << TravelSkillBarWidget::Names[i] << L" Lv " << row.level;
-        bar->setText(L"xp", label.str(), true);
-        if (plasma::Node *fill = m_inGame.m_travelBarFills[i]) {
-            fill->m_transformation->m_deformation.value().identity();
-            fill->m_transformation->m_deformation.value().scale(row.progress, 1.0f);
-            fill->m_transformation->attributesChanged(true);
+        bar.node->setVisible(true);
+        if (bar.level != row.level) {
+            std::wstring label = TravelSkillBarWidget::Names[i];
+            bar.node->setText(L"xp", label + L" Lv " + std::to_wstring(row.level), true);
+            bar.level = row.level;
         }
-        if (m_inGame.m_travelBarAlpha[i] != row.alpha) {
-            for (const auto &color : m_inGame.m_travelBarColors[i])
+        if (bar.fill && bar.progress != row.progress) {
+            auto *transform = bar.fill->m_transformation;
+            transform->m_deformation.value().identity();
+            transform->m_deformation.value().scale(row.progress, 1.0f);
+            transform->attributesChanged(true);
+            bar.progress = row.progress;
+        }
+        if (bar.alpha != row.alpha) {
+            for (const auto &color : bar.colors)
                 color.attribute->value()[3] = color.opacity * row.alpha;
-            m_inGame.m_travelBarAlpha[i] = row.alpha;
+            bar.alpha = row.alpha;
         }
-        placeNode(bar, Left + TravelSkillBarWidget::IconSize + TravelSkillBarWidget::IconGap,
+        placeNode(bar.node, Left + TravelSkillBarWidget::IconSize + TravelSkillBarWidget::IconGap,
                   rowTop + TravelSkillBarWidget::RowHeight * 0.5f, 0.0f, 0.5f);
-        bar->setVisible(true);
         rowTop += TravelSkillBarWidget::RowHeight;
     }
     m_game->m_engine->advance((int)step);

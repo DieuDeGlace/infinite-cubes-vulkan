@@ -1,5 +1,5 @@
 // See cube/widgets/TravelSkillBarWidget.h.
-#include <sstream>
+#include <algorithm>
 #include "cube/widgets/TravelSkillBarWidget.h"
 #include "cube/Creature.h"
 #include "cube/Game.h"
@@ -24,31 +24,32 @@ TravelSkillBarWidget::TravelSkillBarWidget(Game *game, plasma::Node *node)
     m_icons[3] = m_engine->createTexture(SkillIconSize, SkillIconSize, TamingIconPixels, format);
 }
 
-int TravelSkillBarWidget::visibleRows() const
+int TravelSkillBarWidget::updateRows()
 {
-    int rows = 0;
-    for (int i = 0; i < SkillCount; ++i)
-        rows += m_game->travelBarAlpha(i) > 0.0f;
-    return rows;
-}
-
-TravelSkillBarWidget::Row TravelSkillBarWidget::row(int skill) const
-{
-    Row row;
     const Creature *player = m_game->m_world->m_localCreature;
-    if (!player || !player->m_playerData)
-        return row;
-    row.alpha = m_game->travelBarAlpha(skill);
-    const float seconds[] = {player->m_playerData->swimmingSeconds, player->m_playerData->climbingSeconds,
-                             player->m_playerData->ridingSeconds, player->m_playerData->tamingPoints};
-    row.level = Creature::travelSkillLevel(seconds[skill]);
-    // Level n is reached after 6 n^2 seconds (pet taming: points).
-    row.progress = 1.0f;
-    if (row.level < Creature::TravelSkillCap) {
-        const float from = 6.0f * row.level * row.level, to = 6.0f * (row.level + 1) * (row.level + 1);
-        row.progress = std::min(1.0f, std::max(0.0f, (seconds[skill] - from) / (to - from)));
+    if (!player || !player->m_playerData) {
+        for (Row &row : m_rows)
+            row.alpha = 0.0f;
+        return 0;
     }
-    return row;
+    const auto &data = *player->m_playerData;
+    const float training[] = {data.swimmingSeconds, data.climbingSeconds, data.ridingSeconds, data.tamingPoints};
+    const auto alphas = m_game->travelBarAlphas();
+    int visible = 0;
+    for (int i = 0; i < SkillCount; ++i) {
+        Row &row = m_rows[i];
+        row.alpha = alphas[i];
+        if (row.alpha <= 0.0f)
+            continue;
+        ++visible;
+        row.level = Creature::travelSkillLevel(training[i]);
+        row.progress = 1.0f;
+        if (row.level < Creature::TravelSkillCap) {
+            const float from = 6.0f * row.level * row.level, to = 6.0f * (row.level + 1) * (row.level + 1);
+            row.progress = std::clamp((training[i] - from) / (to - from), 0.0f, 1.0f);
+        }
+    }
+    return visible;
 }
 
 void TravelSkillBarWidget::draw()
@@ -56,7 +57,7 @@ void TravelSkillBarWidget::draw()
     // The icons, one row each, in the order Interface places the bars.
     float y = 0.0f;
     for (int i = 0; i < SkillCount; ++i) {
-        const float alpha = row(i).alpha;
+        const float alpha = m_rows[i].alpha;
         if (alpha <= 0.0f)
             continue;
         renderImage(m_icons[i], 0.0f, y + (RowHeight - IconSize) * 0.5f, IconSize, IconSize, alpha);

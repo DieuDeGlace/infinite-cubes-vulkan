@@ -114,8 +114,8 @@ public:
     void bindVertex(const BufferPtr &buffer);
     void bindIndex(const BufferPtr &buffer, VkIndexType type);
     void drawIndexed(uint32_t indexCount, uint32_t firstIndex = 0, int32_t vertexOffset = 0);
-    // Draws the bound mesh once per 84-byte instance record (VulkanSpriteInstance) with the World or Shadow program;
-    // false, with nothing drawn, for any other program.
+    // World draws take a VulkanSpriteInstance. Depth and shadow draws take just its world matrix.
+    bool usesInstanceMaterial() const { return m_state.program == VulkanProgram::World; }
     bool drawInstanced(uint32_t indexCount, const void *instances, uint32_t instanceCount);
     void drawTransient(const void *vertices, size_t vertexBytes, const uint32_t *indices, uint32_t indexCount);
 
@@ -156,6 +156,7 @@ private:
     VkDescriptorSet allocateSet(VkDescriptorSetLayout layout);
     VkDescriptorSet textureSet();
     VkPipeline pipeline();
+    uint32_t instanceStride() const;
     void bindDrawState(bool textured);
     void createPostTargets(VkFormat format, bool needsSceneTarget);
 

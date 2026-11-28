@@ -11,7 +11,7 @@ namespace cube {
 class Game;
 
 // At the middle left: a row for each of swimming, climbing, riding and pet taming trained lately, fading out 30 seconds
-// after its last gain (Game::travelBarAlpha). The widget draws each row's icon; Interface places a copy of the level bar
+// after its last gain (Game::travelBarAlphas). The widget draws each row's icon; Interface places a copy of the level bar
 // ("levelinfo") beside it with the name, level and progress to the next level.
 class TravelSkillBarWidget : public BaseWidget {
 public:
@@ -25,9 +25,9 @@ public:
     };
 
     virtual void draw();
-    // The rows drawn now: the skills with a visible bar.
-    int visibleRows() const;
-    Row row(int skill) const;
+    // Refresh the rows once for both the icons and their neighbouring bars.
+    int updateRows();
+    const Row &row(int skill) const { return m_rows[skill]; }
 
     static constexpr int SkillCount = 4;
     static constexpr const wchar_t *Names[SkillCount] = {L"Swimming", L"Climbing", L"Riding", L"Pet Taming"};
@@ -35,6 +35,8 @@ public:
     static constexpr float IconSize = 26.0f;
     static constexpr float IconGap = 6.0f; // between the icon and its bar
 
+private:
+    Row m_rows[SkillCount];
     Game *m_game;
     plasma::Texture *m_icons[SkillCount] = {}; // swimming, climbing, riding, pet taming
 };

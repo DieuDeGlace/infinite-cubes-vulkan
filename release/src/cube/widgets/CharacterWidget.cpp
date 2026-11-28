@@ -315,11 +315,12 @@ void CharacterWidget::draw()
     const Creature *player = m_game->m_world->m_localCreature;
     renderImage(m_tamingIcon, 0.0f, (float)y - 14.0f, 16.0f, 16.0f);
     text.str(L"");
-    text << L"Pet Taming Lv " << player->tamingLevel();
+    const int tamingLevel = player->tamingLevel();
+    text << L"Pet Taming Lv " << tamingLevel;
     setTextColor(rowColor);
     renderText(text.str(), 20.0f, (float)y);
     if (Item::s_travelGearAnywhere) {
-        const bool reins = player->tamingLevel() >= Item::TravelGearLevel;
+        const bool reins = tamingLevel >= Item::TravelGearLevel;
         setTextColor(reins ? rowColor : plasma::Vector<4, float>(1.0f, 0.4f, 0.35f, 1.0f));
         renderText(reins ? L"Reins" : L"Reins at Lv " + std::to_wstring(Item::TravelGearLevel), 240.0f, (float)y);
     }

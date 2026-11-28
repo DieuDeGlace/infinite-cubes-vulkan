@@ -301,9 +301,9 @@ public:
     std::array<int, 4> m_shownTravelLevels {-1, -1, -1, -1}; // swimming, climbing, riding, pet taming
     // The HUD's travel-skill bars: when each skill last gained time or points (Game clock, seconds), and what it had.
     std::array<double, 4> m_travelTrainedAt {-1.0e9, -1.0e9, -1.0e9, -1.0e9};
-    std::array<float, 4> m_travelSeenSeconds {-1.0f, -1.0f, -1.0f, -1.0f};
-    // How visible skill i's bar is now: swimming and climbing fade over five seconds after a minute idle.
-    float travelBarAlpha(int skill) const;
+    std::array<float, 4> m_travelTraining {-1.0f, -1.0f, -1.0f, -1.0f};
+    // All four bars share the same clock sample. They fade during the last five seconds of their 30-second timeout.
+    std::array<float, 4> travelBarAlphas() const;
     void appendEncounterQuests(std::vector<TrackedQuest> &quests);
     bool cancelEncounter(const TrackedQuest &quest);
     void keepEncounters();

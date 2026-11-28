@@ -69,7 +69,8 @@ private:
     void beginEffects(bool textured);
 
     VulkanWorldUniforms m_uniforms;
-    std::vector<VulkanSpriteInstance> m_spriteInstances; // drawSpriteInstances' records, kept to reuse their storage
+    std::vector<VulkanSpriteInstance> m_spriteInstances;
+    std::vector<plasma::Matrix<float>> m_instanceMatrices; // depth and shadow draws
     plasma::Engine *m_engine;
     VulkanContext &m_context;
     BufferPtr m_quadVertices;

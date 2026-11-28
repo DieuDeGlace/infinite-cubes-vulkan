@@ -1,4 +1,5 @@
 #include "gfx/VulkanContext.h"
+#include "gfx/VulkanWorldData.h"
 
 #include <algorithm>
 #include <chrono>
@@ -45,8 +46,6 @@ constexpr VkFormat ColorFormat = VK_FORMAT_R8G8B8A8_UNORM;
 constexpr VkFormat DepthFormat = VK_FORMAT_D32_SFLOAT;
 constexpr VkDeviceSize UniformCapacity = 1024;
 constexpr VkDeviceSize StreamPageSize = 2 * 1024 * 1024;
-// drawInstanced's records: the world matrix's 16 floats, the material colour and the alpha (VulkanSpriteInstance).
-constexpr uint32_t InstanceRecordSize = 84;
 constexpr uint32_t ImageSetsPerPool = 2048;
 constexpr uint32_t BufferSetsPerPool = 64;
 constexpr std::array<uint32_t, 4> ImageBindings = {0, 1, 3, 4};
@@ -1325,6 +1324,11 @@ void VulkanContext::drawIndexed(uint32_t indexCount, uint32_t firstIndex, int32_
     m_frame->inUse.push_back(m_index.buffer);
 }
 
+uint32_t VulkanContext::instanceStride() const
+{
+    return usesInstanceMaterial() ? sizeof(VulkanSpriteInstance) : sizeof(plasma::Matrix<float>);
+}
+
 bool VulkanContext::drawInstanced(uint32_t indexCount, const void *instances, uint32_t instanceCount)
 {
     if (m_pipelineSource || (m_state.program != VulkanProgram::World && m_state.program != VulkanProgram::Depth &&
@@ -1332,7 +1336,7 @@ bool VulkanContext::drawInstanced(uint32_t indexCount, const void *instances, ui
         return false;
     if (!m_frame || !indexCount || !instanceCount || !m_vertex.buffer || !m_index.buffer || !m_uniforms)
         return true;
-    const BufferSlice records = stream(instances, VkDeviceSize(instanceCount) * InstanceRecordSize, alignof(float));
+    const BufferSlice records = stream(instances, VkDeviceSize(instanceCount) * instanceStride(), alignof(float));
     m_instanced = true;
     bindDrawState(m_state.program == VulkanProgram::World);
     m_instanced = false;
@@ -1401,7 +1405,7 @@ VkPipeline VulkanContext::pipeline()
 
     VkVertexInputBindingDescription bindings[] = {
         {0, 8, VK_VERTEX_INPUT_RATE_VERTEX},
-        {1, InstanceRecordSize, VK_VERTEX_INPUT_RATE_INSTANCE},
+        {1, instanceStride(), VK_VERTEX_INPUT_RATE_INSTANCE},
     };
     VkVertexInputBindingDescription &binding = bindings[0];
     // Room for the instance record's matrix rows and material colour after the mesh's own attributes.

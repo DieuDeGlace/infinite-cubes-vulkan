@@ -776,7 +776,9 @@ bool Creature::canUseSkill(int skill, bool flag)
 
 int Creature::travelSkillLevel(float seconds)
 {
-    return std::min(TravelSkillCap, int(std::sqrt(std::max(0.0f, seconds) / 6.0f)));
+    if (seconds >= 6.0f * TravelSkillCap * TravelSkillCap)
+        return TravelSkillCap;
+    return int(std::sqrt(std::max(0.0f, seconds) / 6.0f));
 }
 
 int Creature::swimmingLevel() const

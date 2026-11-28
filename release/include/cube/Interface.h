@@ -125,15 +125,20 @@ struct Interface {
         InventoryWidget *m_equipmentInventoryWidget;
         CharacterWidget *m_characterWidget;
         TravelSkillBarWidget *m_travelSkillBars; // the travel-skill icons, at the middle left
-        plasma::Node *m_travelBars[4] = {};      // a scaled copy of m_levelInfo beside each icon
-        plasma::Node *m_travelBarFills[4] = {};  // "xpbar" under each
         // Each cloned shape draws its own colour. Keep its original opacity for the travel bar's fade.
         struct BarColor {
             plasma::ContinuousAttribute<plasma::Vector<4, float>> *attribute;
             float opacity;
         };
-        std::vector<BarColor> m_travelBarColors[4];
-        float m_travelBarAlpha[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+        struct TravelBar {
+            plasma::Node *node; // a scaled copy of m_levelInfo
+            plasma::Node *fill; // "xpbar" under the copy
+            std::vector<BarColor> colors;
+            int level = -1;
+            float progress = -1.0f;
+            float alpha = 1.0f;
+        };
+        TravelBar m_travelBars[4] = {};
         float m_viewHeight = 0.0f; // updateResolution's height
         InventoryWidget *m_craftingInventoryWidget;
         FormulaDetailsWidget *m_formulaDetailsWidget; // Read by Game.
