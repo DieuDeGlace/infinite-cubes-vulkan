@@ -9600,8 +9600,9 @@ void Game::updateTravelSkills()
 
 float Game::travelBarAlpha(int skill) const
 {
+    // A bar is gone 30 seconds after its last gain; riding keeps its original timeout.
     constexpr double Fade = 5.0;
-    const double shown = skill == 2 ? 55.0 : 60.0; // riding keeps its original timeout
+    const double shown = skill == 2 ? 55.0 : 25.0;
     const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     const double age = now - m_travelTrainedAt[skill];
     if (age < 0.0 || age >= shown + Fade)

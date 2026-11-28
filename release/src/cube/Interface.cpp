@@ -1676,7 +1676,7 @@ void Interface::update(float step)
     // request tracker.
     constexpr float BelowAuras = 176.0f;
     m_inGame.m_townQuestTracker->setPosition(0.0f, 0.0f, 24.0f, m_inGame.m_auraCount > 0 ? BelowAuras : 108.0f);
-    // At the middle left, a row per travel skill trained in the last minute: the widget's icon, then the level bar in
+    // At the middle left, a row per travel skill trained lately: the widget's icon, then the level bar in
     // small with the skill's name, level and progress.
     constexpr float Left = 24.0f;
     const int skillRows = m_inGame.m_travelSkillBars->visibleRows();
