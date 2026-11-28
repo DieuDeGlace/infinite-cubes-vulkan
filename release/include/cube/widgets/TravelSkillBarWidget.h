@@ -11,8 +11,8 @@ namespace cube {
 class Game;
 
 // At the middle left: a row for each of swimming, climbing, riding and pet taming trained lately, fading out 30 seconds
-// after its last gain (riding: a minute; Game::travelBarAlpha). The widget draws each row's icon; Interface places a copy
-// of the level bar ("levelinfo") beside it with the name, level and progress to the next level.
+// after its last gain (Game::travelBarAlpha). The widget draws each row's icon; Interface places a copy of the level bar
+// ("levelinfo") beside it with the name, level and progress to the next level.
 class TravelSkillBarWidget : public BaseWidget {
 public:
     TravelSkillBarWidget(Game *game, plasma::Node *node);
